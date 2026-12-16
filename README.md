@@ -48,6 +48,30 @@ Sinkron pertama jauh lebih lama (semua detail); jalankan lewat `npm run sync`, b
 Riwayat tersimpan di tabel `sync_runs`. Kunci dicabut (401), kunci membuka toko lain, atau sinkron
 gagal mengirim alert ke log dan ke `ALERT_WEBHOOK_URL` bila diisi.
 
+## Storefront
+
+Halaman toko ada per cabang: `/pusat/...` dan `/adhiyaksa/...`, jadi tautan yang dibagikan selalu
+membuka cabang yang benar. `/` menampilkan pilihan cabang dan berikutnya langsung membuka cabang
+terakhir (cookie `cabang`; `/?pilih` menampilkan pilihan lagi).
+
+| Halaman        | Alamat                                         |
+| -------------- | ---------------------------------------------- |
+| Beranda cabang | `/pusat`                                       |
+| Semua produk   | `/pusat/produk?urut=termurah&tersedia=1&hal=2` |
+| Kategori       | `/pusat/kategori`, `/pusat/kategori/mukena`    |
+| Pencarian      | `/pusat/cari?q=mukena putih`                   |
+| Detail produk  | `/pusat/produk/<slug>`                         |
+
+- Produk tampil bila aktif dan `available_online`; yang habis tetap tampil dengan label "Habis" di urutan bawah.
+- Data katalog di-cache per cabang (segar 5 menit) dan disegarkan begitu sinkron cron selesai.
+- Halaman produk mengecek stok ke KodeOne bila data stok lebih tua dari 1 menit, maksimal 20 cek per
+  menit per cabang, timeout 3 detik; bila gagal, stok dari database yang dipakai.
+- Pencarian memakai `pg_trgm`, jadi salah ketik ringan tetap ketemu; setiap kata harus cocok dengan
+  nama, kode, atau warna.
+- Foto produk dioptimasi lewat `next/image` untuk host dari `KODEONE_BASE_URL`. Isi `SITE_URL` untuk
+  canonical, Open Graph, dan sitemap.
+- Tombol pesan via WhatsApp muncul begitu `stores.whatsapp_number` diisi.
+
 ## Alur kerja
 
 - `main` selalu siap deploy. Kerjakan di branch (`feat/…`, `fix/…`, `chore/…`), buka PR, merge setelah CI hijau.

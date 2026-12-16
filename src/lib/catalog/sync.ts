@@ -464,7 +464,7 @@ async function deactivateMissing(
 
 async function saveDetail(
   db: Db,
-  store: Store,
+  store: Pick<Store, "id">,
   d: KodeOneProductDetail,
   categoryIds: Map<string, string>,
   at: Date,
@@ -598,6 +598,39 @@ async function saveDetail(
 }
 
 /** Latest catalog run per store, for the status endpoint. */
+/**
+ * Re-reads one product from KodeOne and saves it like the sync does (stock, variants,
+ * photos). Used for the live stock check on the product page. A 404 hides the product.
+ */
+export async function refreshProduct(
+  db: Db,
+  store: Pick<Store, "id">,
+  source: Pick<CatalogSource, "product">,
+  kodeoneId: string,
+  at = new Date(),
+): Promise<"updated" | "gone"> {
+  const where = and(eq(products.storeId, store.id), eq(products.kodeoneId, kodeoneId));
+  const detail = await source.product(kodeoneId);
+  if (!detail) {
+    await db.update(products).set({ isActive: false, stockCheckedAt: at }).where(where);
+    return "gone";
+  }
+  const [current] = await db.select({ imageUrl: products.imageUrl }).from(products).where(where);
+  const known = await db
+    .select({ id: categories.id, kodeoneId: categories.kodeoneId })
+    .from(categories)
+    .where(eq(categories.storeId, store.id));
+  await saveDetail(
+    db,
+    store,
+    detail,
+    new Map(known.map((c) => [c.kodeoneId, c.id])),
+    at,
+    current?.imageUrl ?? "",
+  );
+  return "updated";
+}
+
 export async function latestRuns(db: Db) {
   const all = await db.select().from(stores).where(eq(stores.isActive, true));
   const out = [];

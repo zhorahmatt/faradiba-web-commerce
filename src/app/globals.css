@@ -1,17 +1,45 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Interim Faradiba look (until the brand kit arrives): warm paper, deep ink, one calm
+ * green for actions. Swap the values here; components only use the token names.
+ */
+@theme {
+  --color-paper: #faf7f2;
+  --color-cream: #f2ece2;
+  --color-sand: #e6dccb;
+  --color-line: #e4dacb;
+  --color-ink: #29241e;
+  --color-ink-soft: #5b5248;
+  --color-muted: #857b6f;
+  --color-accent: #3d5345;
+  --color-accent-strong: #2f4236;
+  --color-accent-soft: #e4ebe4;
+  --color-warn: #94561b;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
