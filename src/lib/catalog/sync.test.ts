@@ -12,53 +12,10 @@ import {
   productFixture,
   variantFixture,
 } from "@/lib/kodeone/fixtures";
-import type { KodeOneCategory, KodeOneProduct, KodeOneProductDetail } from "@/lib/kodeone/types";
 import { freshTestDb, testDbUrl } from "@/test/db";
+import { FakeCatalog } from "@/test/fake-catalog";
 
-import { syncStore, type CatalogSource } from "./sync";
-
-const TENANT = randomUUID();
-
-/** In-memory stand-in for the KodeOne API. */
-class FakeCatalog implements CatalogSource {
-  stats = { requests: 0, rateLimited: 0, retries: 0 };
-  slug = "faradiba";
-  categoryList: KodeOneCategory[] = [];
-  list: KodeOneProduct[] = [];
-  details = new Map<string, KodeOneProductDetail>();
-  detailCalls: string[] = [];
-  meError?: Error;
-
-  add(detail: KodeOneProductDetail, listOverrides: Partial<KodeOneProduct> = {}) {
-    const base: Partial<KodeOneProductDetail> = { ...detail };
-    delete base.images;
-    delete base.variants;
-    delete base.variant_types;
-    this.list.push({ ...(base as KodeOneProduct), ...listOverrides });
-    this.details.set(detail.id, detail);
-  }
-  async me() {
-    this.stats.requests++;
-    if (this.meError) throw this.meError;
-    return {
-      tenant: { id: TENANT, slug: this.slug, name: "Faradiba-Pusat" },
-      key: { name: "test", scopes: ["catalog:read"], rate_limit_rpm: 120 },
-    };
-  }
-  async categories() {
-    this.stats.requests++;
-    return this.categoryList;
-  }
-  async allProducts() {
-    this.stats.requests++;
-    return { items: this.list, pages: 1, total: this.list.length };
-  }
-  async product(id: string) {
-    this.stats.requests++;
-    this.detailCalls.push(id);
-    return this.details.get(id) ?? null;
-  }
-}
+import { refreshProduct, syncStore } from "./sync";
 
 describe.skipIf(!testDbUrl)("syncStore", () => {
   let db: Db;
@@ -124,7 +81,7 @@ describe.skipIf(!testDbUrl)("syncStore", () => {
     expect(imgs).toHaveLength(3);
     expect(imgs.filter((i) => i.variantId)).toHaveLength(2);
     await reloadStore();
-    expect(store.kodeoneTenantId).toBe(TENANT);
+    expect(store.kodeoneTenantId).toBe(api.tenantId);
     const [run] = await db.select().from(syncRuns);
     expect(run).toMatchObject({ status: "success", productsSeen: 2, requests: 5 });
   });
@@ -282,5 +239,58 @@ describe.skipIf(!testDbUrl)("syncStore", () => {
         { name: "SARUNG", isActive: false },
       ]),
     );
+  });
+});
+
+describe.skipIf(!testDbUrl)("refreshProduct", () => {
+  let db: Db;
+  let close: () => Promise<void>;
+  let store: typeof stores.$inferSelect;
+  let api: FakeCatalog;
+
+  beforeEach(async () => {
+    await close?.();
+    ({ db, close } = await freshTestDb());
+    [store] = await db
+      .insert(stores)
+      .values({ slug: "faradiba", name: "Faradiba Pusat", apiKeyEnv: "KODEONE_KEY_PUSAT" })
+      .returning();
+    api = new FakeCatalog();
+  });
+  afterAll(() => close());
+
+  it("menyimpan stok varian terbaru dan waktu cek stok", async () => {
+    const abu = variantFixture({ name: "ABU", stock_qty: 4 });
+    const detail = detailFixture(
+      productFixture({ sku: "M70", has_variants: true, variant_count: 1, stock_qty: 4 }),
+      [abu],
+    );
+    api.add(detail);
+    await syncStore(db, store, api, { fullDetail: true });
+
+    api.details.set(detail.id, {
+      ...detail,
+      stock_qty: 1,
+      variants: [{ ...abu, stock_qty: 1 }],
+    });
+    const at = new Date("2026-12-16T09:00:00Z");
+    expect(await refreshProduct(db, store, api, detail.id, at)).toBe("updated");
+
+    const [product] = await db.select().from(products).where(eq(products.kodeoneId, detail.id));
+    expect(product.stockQty).toBe(1);
+    expect(product.stockCheckedAt).toEqual(at);
+    const [variant] = await db.select().from(variants).where(eq(variants.productId, product.id));
+    expect(variant.stockQty).toBe(1);
+  });
+
+  it("menyembunyikan produk yang dijawab 404", async () => {
+    const detail = detailFixture(productFixture({ sku: "M71" }));
+    api.add(detail);
+    await syncStore(db, store, api, { fullDetail: true });
+    api.details.delete(detail.id);
+
+    expect(await refreshProduct(db, store, api, detail.id)).toBe("gone");
+    const [product] = await db.select().from(products).where(eq(products.kodeoneId, detail.id));
+    expect(product.isActive).toBe(false);
   });
 });

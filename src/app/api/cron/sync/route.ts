@@ -1,4 +1,7 @@
+import { revalidateTag } from "next/cache";
+
 import { runCatalogSync } from "@/lib/catalog/run";
+import { catalogTag } from "@/lib/storefront/data";
 import { rejectUnlessCron } from "@/lib/cron-auth";
 
 /**
@@ -12,6 +15,8 @@ export async function GET(request: Request) {
   if (rejected) return rejected;
 
   const results = await runCatalogSync();
+  // Pages show the new catalog on their next visit (stale-while-revalidate).
+  for (const r of results) if (r.status === "success") revalidateTag(catalogTag(r.store), "max");
   const ok = results.every((r) => r.status !== "failed");
   return Response.json({ ok, results }, { status: ok ? 200 : 500 });
 }
