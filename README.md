@@ -29,6 +29,7 @@ npm run dev                     # http://localhost:3000, cek http://localhost:30
 | `npm run db:migrate` / `db:seed` | Terapkan migrasi / isi data dua cabang                                     |
 | `npm run check:secrets`          | Gagal bila ada kunci `ko_live_…` di berkas yang dilacak git                |
 | `npm run sync`                   | Sinkron katalog semua cabang (`--store faradiba`, `--full`, `--rpm 100`)   |
+| `npm run store:whatsapp`         | Atur nomor WhatsApp cabang (`--cabang pusat --nomor 0812…`, `--hapus`)     |
 
 ## Sinkron katalog
 
@@ -61,6 +62,7 @@ terakhir (cookie `cabang`; `/?pilih` menampilkan pilihan lagi).
 | Kategori       | `/pusat/kategori`, `/pusat/kategori/mukena`    |
 | Pencarian      | `/pusat/cari?q=mukena putih`                   |
 | Detail produk  | `/pusat/produk/<slug>`                         |
+| Keranjang      | `/pusat/keranjang`                             |
 
 - Produk tampil bila aktif dan `available_online`; yang habis tetap tampil dengan label "Habis" di urutan bawah.
 - Data katalog di-cache per cabang (segar 5 menit) dan disegarkan begitu sinkron cron selesai.
@@ -70,7 +72,20 @@ terakhir (cookie `cabang`; `/?pilih` menampilkan pilihan lagi).
   nama, kode, atau warna.
 - Foto produk dioptimasi lewat `next/image` untuk host dari `KODEONE_BASE_URL`. Isi `SITE_URL` untuk
   canonical, Open Graph, dan sitemap.
-- Tombol pesan via WhatsApp muncul begitu `stores.whatsapp_number` diisi.
+
+## Keranjang dan pesanan
+
+- Keranjang disimpan di perangkat (localStorage), terpisah per cabang, maksimal 30 baris dan 99 per
+  baris. Saat keranjang dibuka, harga dan stok disamakan dengan database.
+- Saat pesan, server mengecek stok ke KodeOne untuk tiap produk, lalu menghitung ulang harga dari
+  database; harga dari perangkat tidak dipakai. Bila ada yang berubah (habis, stok kurang, harga
+  berubah, produk tidak dijual), pesanan belum dibuat dan keranjang disesuaikan untuk dicek lagi.
+- Bila cocok, ringkasan pesanan disimpan (`orders`, `order_items`: kode `FD-MMDD-XXXX`, barang,
+  harga, cara terima) lalu pembeli diarahkan ke WhatsApp cabang dengan pesan yang sudah terformat.
+  Nama, nomor HP, dan alamat pembeli hanya ada di pesan WhatsApp, tidak disimpan di database.
+- Pemesanan untuk cabang dibuka begitu nomornya diatur dengan `npm run store:whatsapp`; sebelum itu
+  halaman keranjang menampilkan keterangan belum dibuka.
+- Batas 5 pesanan per 10 menit per alamat IP (per instance server).
 
 ## Alur kerja
 
