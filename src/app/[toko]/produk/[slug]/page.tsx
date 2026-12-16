@@ -17,7 +17,7 @@ import { Container, SectionHeading } from "@/components/section";
 import type { Branch } from "@/lib/branches";
 import { displayName, effectivePrice, excerpt } from "@/lib/format";
 import { branchFrom } from "@/lib/storefront/branch-params";
-import { getFeatured, getProduct, getProductFresh, getStore } from "@/lib/storefront/data";
+import { getFeatured, getProduct, getProductFresh } from "@/lib/storefront/data";
 import { canOptimize } from "@/lib/storefront/images";
 import { refreshStockIfStale } from "@/lib/storefront/live-stock";
 import type { ProductDetail } from "@/lib/storefront/queries";
@@ -56,10 +56,7 @@ export default function ProductPage({ params }: Props) {
 async function Product({ params }: { params: Props["params"] }) {
   const branch = await branchFrom(params);
   const { slug } = await params;
-  const [product, store] = await Promise.all([
-    getProduct(branch.tenant, slug),
-    getStore(branch.tenant),
-  ]);
+  const product = await getProduct(branch.tenant, slug);
   if (!product) notFound();
 
   const name = displayName(product.name);
@@ -83,20 +80,14 @@ async function Product({ params }: { params: Props["params"] }) {
             <Suspense
               fallback={
                 <PurchasePanel
-                  product={panelProduct(product, url)}
+                  product={panelProduct(product)}
                   variants={panelVariants(product)}
-                  whatsappNumber={store?.whatsappNumber ?? null}
+                  branch={branch.code}
                   pending
                 />
               }
             >
-              <LivePurchase
-                branch={branch}
-                slug={product.slug}
-                cached={product}
-                url={url}
-                whatsappNumber={store?.whatsappNumber ?? null}
-              />
+              <LivePurchase branch={branch} slug={product.slug} cached={product} />
             </Suspense>
             <Details product={product} />
           </div>
@@ -121,14 +112,10 @@ async function LivePurchase({
   branch,
   slug,
   cached,
-  url,
-  whatsappNumber,
 }: {
   branch: Branch;
   slug: string;
   cached: ProductDetail;
-  url: string;
-  whatsappNumber: string | null;
 }) {
   // Per request, never prerendered: it may call KodeOne and reads the clock.
   await connection();
@@ -143,9 +130,9 @@ async function LivePurchase({
   }
   return (
     <PurchasePanel
-      product={panelProduct(product, url)}
+      product={panelProduct(product)}
+      branch={branch.code}
       variants={panelVariants(product)}
-      whatsappNumber={whatsappNumber}
       checkedNote={checkedNote(product.stockCheckedAt)}
     />
   );
@@ -180,10 +167,14 @@ function galleryImages(product: ProductDetail): GalleryImage[] {
     .map((i) => ({ url: i.url, variantId: i.variantId, optimize: canOptimize(i.url) }));
 }
 
-function panelProduct(product: ProductDetail, url: string): PanelProduct {
+function panelProduct(product: ProductDetail): PanelProduct {
   return {
+    id: product.id,
+    slug: product.slug,
+    sku: product.sku,
+    imageUrl: product.imageUrl,
+    imageOptimize: canOptimize(product.imageUrl),
     name: product.name,
-    url,
     price: product.price,
     onlinePrice: product.onlinePrice,
     stockQty: product.stockQty,

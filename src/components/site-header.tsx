@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Branch } from "@/lib/branches";
 
 import { BranchMenu } from "./branch-menu";
+import { CartLink } from "./cart-link";
 import { SearchIcon } from "./icons";
 import { HeaderLinks } from "./nav";
 import { Wordmark } from "./wordmark";
@@ -27,6 +28,7 @@ export function SiteHeader({ branch }: { branch: Branch }) {
           >
             <SearchIcon />
           </Link>
+          <CartLink branch={branch.code} />
           <BranchMenu current={branch.code} />
         </div>
       </div>

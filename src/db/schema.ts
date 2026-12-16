@@ -180,3 +180,44 @@ export const syncRuns = pgTable(
   },
   (t) => [index("sync_runs_store_started_idx").on(t.storeId, t.startedAt.desc())],
 );
+
+/**
+ * Summary of each order sent through WhatsApp, for reporting. Customer name, phone and
+ * address are not stored: they travel only in the WhatsApp message to the branch.
+ */
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    /** Short code in the WhatsApp message so the branch can match it, e.g. FD-1216-7K3Q. */
+    code: text("code").notNull().unique(),
+    fulfilment: text("fulfilment", { enum: ["antar", "ambil"] }).notNull(),
+    itemCount: integer("item_count").notNull(),
+    /** Rupiah, before shipping (shipping is agreed with the branch on WhatsApp). */
+    subtotal: integer("subtotal").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("orders_store_created_idx").on(t.storeId, t.createdAt.desc())],
+);
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+    variantId: uuid("variant_id").references(() => variants.id, { onDelete: "set null" }),
+    /** Copied at order time so the report survives catalog changes. */
+    sku: text("sku").notNull().default(""),
+    name: text("name").notNull(),
+    variantName: text("variant_name"),
+    unitPrice: integer("unit_price").notNull(),
+    qty: integer("qty").notNull(),
+  },
+  (t) => [index("order_items_order_idx").on(t.orderId)],
+);

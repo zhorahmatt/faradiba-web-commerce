@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { CartTabIcon } from "./cart-link";
 import { GridIcon, HomeIcon, SearchIcon } from "./icons";
 
 const items = (branch: string) => [
@@ -23,7 +24,7 @@ export function BottomNav({ branch }: { branch: string }) {
       aria-label="Navigasi utama"
       className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
-      <ul className="mx-auto grid max-w-md grid-cols-3">
+      <ul className="mx-auto grid max-w-md grid-cols-4">
         {items(branch).map(({ href, label, icon: Icon, exact }) => {
           const active = isActive(pathname, href, exact);
           return (
@@ -41,6 +42,18 @@ export function BottomNav({ branch }: { branch: string }) {
             </li>
           );
         })}
+        <li>
+          <Link
+            href={`/${branch}/keranjang`}
+            aria-current={pathname.startsWith(`/${branch}/keranjang`) ? "page" : undefined}
+            className={`flex flex-col items-center gap-1 py-2.5 text-[11px] ${
+              pathname.startsWith(`/${branch}/keranjang`) ? "font-medium text-ink" : "text-muted"
+            }`}
+          >
+            <CartTabIcon branch={branch} className="size-[22px]" />
+            Keranjang
+          </Link>
+        </li>
       </ul>
     </nav>
   );

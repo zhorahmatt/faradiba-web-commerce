@@ -1,9 +1,11 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 
-import { displayName, effectivePrice, formatRupiah } from "@/lib/format";
+import { cart } from "@/lib/cart/store";
+import { displayName, effectivePrice } from "@/lib/format";
 
 import { Price } from "../price";
 import { useSelection } from "./selection";
@@ -19,8 +21,12 @@ export type PanelVariant = {
 };
 
 export type PanelProduct = {
+  id: string;
+  slug: string;
+  sku: string;
+  imageUrl: string;
+  imageOptimize: boolean;
   name: string;
-  url: string;
   price: number;
   onlinePrice: number | null;
   stockQty: number;
@@ -44,21 +50,22 @@ const toneClass = { ok: "text-accent", low: "text-warn", out: "text-muted" };
  * data while the live stock check runs, with the controls disabled.
  */
 export function PurchasePanel({
+  branch,
   product,
   variants,
-  whatsappNumber,
   checkedNote,
   pending = false,
 }: {
+  branch: string;
   product: PanelProduct;
   variants: PanelVariant[];
-  whatsappNumber: string | null;
   checkedNote?: string;
   pending?: boolean;
 }) {
   const { variantId, select } = useSelection();
   const selected = variants.find((v) => v.id === variantId) ?? null;
   const [qty, setQty] = useState(product.minOrderQty);
+  const [added, setAdded] = useState<"ok" | "full" | null>(null);
 
   const prices = variants.length
     ? variants.map((v) => effectivePrice(v))
@@ -80,16 +87,24 @@ export function PurchasePanel({
     Math.max(maxQty, product.minOrderQty),
   );
 
-  const message = [
-    `Halo Faradiba, saya mau pesan:`,
-    `${displayName(product.name)}${selected ? ` (warna ${displayName(selected.name)})` : ""}`,
-    `Jumlah: ${quantity} ${product.unit}`,
-    `Harga: ${formatRupiah(priceMin)} / ${product.unit}`,
-    product.url,
-  ].join("\n");
-  const waHref = whatsappNumber
-    ? `https://wa.me/${whatsappNumber.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`
-    : null;
+  const addToCart = () => {
+    const ok = cart.add(branch, {
+      productId: product.id,
+      variantId: selected?.id ?? null,
+      slug: product.slug,
+      name: product.name,
+      variantName: selected?.name ?? null,
+      sku: product.sku,
+      imageUrl: selected?.thumb?.url ?? product.imageUrl,
+      optimize: selected?.thumb ? selected.thumb.optimize : product.imageOptimize,
+      unitPrice: priceMin,
+      qty: quantity,
+      minOrderQty: product.minOrderQty,
+      maxQty,
+      unit: product.unit,
+    });
+    setAdded(ok ? "ok" : "full");
+  };
 
   return (
     <div className="space-y-6" aria-busy={pending}>
@@ -112,7 +127,10 @@ export function PurchasePanel({
                   key={v.id}
                   type="button"
                   disabled={pending}
-                  onClick={() => select(active ? null : v.id)}
+                  onClick={() => {
+                    select(active ? null : v.id);
+                    setAdded(null);
+                  }}
                   aria-pressed={active}
                   className={`flex items-center gap-2 rounded-full border py-1 pr-3.5 text-[13px] transition disabled:cursor-wait ${
                     v.thumb ? "pl-1" : "pl-3.5"
@@ -183,27 +201,37 @@ export function PurchasePanel({
             +
           </button>
         </div>
-        {waHref && canOrder ? (
-          <a
-            href={waHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-12 flex-1 items-center justify-center rounded-full bg-accent px-6 text-sm font-medium text-paper transition hover:bg-accent-strong"
-          >
-            Pesan via WhatsApp
-          </a>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className="h-12 flex-1 rounded-full bg-ink/10 px-6 text-sm font-medium text-ink-soft"
-          >
-            {needsColour
+        <button
+          type="button"
+          disabled={!canOrder}
+          onClick={addToCart}
+          className="h-12 flex-1 rounded-full bg-accent px-6 text-sm font-medium text-paper transition hover:bg-accent-strong disabled:bg-ink/10 disabled:text-ink-soft"
+        >
+          {pending
+            ? "Mengecek stok…"
+            : needsColour
               ? "Pilih warna dulu"
               : stock?.tone === "out"
                 ? "Stok habis"
-                : "Segera bisa dipesan"}
-          </button>
+                : "Tambah ke keranjang"}
+        </button>
+      </div>
+      <div aria-live="polite">
+        {added === "ok" && (
+          <p className="flex items-center justify-between rounded-md bg-accent-soft px-4 py-3 text-sm text-accent-strong">
+            Masuk keranjang.
+            <Link
+              href={`/${branch}/keranjang`}
+              className="font-medium underline underline-offset-4"
+            >
+              Lihat keranjang
+            </Link>
+          </p>
+        )}
+        {added === "full" && (
+          <p className="rounded-md bg-cream px-4 py-3 text-sm text-ink-soft">
+            Tidak bisa menambah lagi: jumlahnya sudah sebanyak stok, atau keranjang sudah penuh.
+          </p>
         )}
       </div>
       {product.minOrderQty > 1 && (
