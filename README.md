@@ -15,6 +15,7 @@ cp .env.example .env.local      # isi kunci KodeOne per cabang
 createdb faradiba_dev && createdb faradiba_test
 npm install
 npm run db:migrate && npm run db:seed
+npm run sync -- --rpm 100       # sinkron pertama: ±730 detail produk, ±8 menit
 npm run dev                     # http://localhost:3000, cek http://localhost:3000/api/health
 ```
 
@@ -27,6 +28,25 @@ npm run dev                     # http://localhost:3000, cek http://localhost:30
 | `npm run db:generate`            | Buat migrasi baru setelah mengubah `src/db/schema.ts`                      |
 | `npm run db:migrate` / `db:seed` | Terapkan migrasi / isi data dua cabang                                     |
 | `npm run check:secrets`          | Gagal bila ada kunci `ko_live_…` di berkas yang dilacak git                |
+| `npm run sync`                   | Sinkron katalog semua cabang (`--store faradiba`, `--full`, `--rpm 100`)   |
+
+## Sinkron katalog
+
+Tiap cabang disinkron dari Catalog API KodeOne: semua halaman `/products`, lalu detail untuk produk
+baru, berubah, atau bervarian (stok per warna hanya ada di detail). Produk yang hilang dari daftar
+disembunyikan, kecuali bila lebih dari separuh katalog hilang sekaligus: sinkron gagal dan mengirim
+alert agar gangguan API tidak mengosongkan website.
+
+Jadwalkan tiap 15 menit dengan memanggil endpoint ini (atau `npm run sync` dari cron server):
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://<domain>/api/cron/sync
+curl -H "Authorization: Bearer $CRON_SECRET" https://<domain>/api/cron/status   # sinkron terakhir per cabang
+```
+
+Sinkron pertama jauh lebih lama (semua detail); jalankan lewat `npm run sync`, bukan endpoint.
+Riwayat tersimpan di tabel `sync_runs`. Kunci dicabut (401), kunci membuka toko lain, atau sinkron
+gagal mengirim alert ke log dan ke `ALERT_WEBHOOK_URL` bila diisi.
 
 ## Alur kerja
 

@@ -19,6 +19,13 @@ describe("getEnv", () => {
     expect(() => getEnv({ ...base, KODEONE_KEY_PUSAT: "rahasia" })).toThrow(/KODEONE_KEY_PUSAT/);
   });
 
+  it("nilai kosong dianggap belum diisi (seperti di .env.example)", () => {
+    const env = getEnv({ ...base, KODEONE_KEY_PUSAT: "", CRON_SECRET: "", ALERT_WEBHOOK_URL: "" });
+    expect(env.KODEONE_KEY_PUSAT).toBeUndefined();
+    expect(env.CRON_SECRET).toBeUndefined();
+    expect(env.SYNC_RPM).toBe(60);
+  });
+
   it("menolak env tanpa DATABASE_URL", () => {
     expect(() => getEnv({})).toThrow(/DATABASE_URL/);
   });
