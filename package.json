@@ -18,7 +18,8 @@
     "db:seed": "tsx scripts/db-seed.ts",
     "db:studio": "drizzle-kit studio",
     "check:secrets": "node scripts/check-secrets.mjs",
-    "check": "npm run check:secrets && npm run lint && npm run typecheck && npm run format:check && npm run test"
+    "check": "npm run check:secrets && npm run lint && npm run typecheck && npm run format:check && npm run test",
+    "sync": "tsx scripts/sync.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

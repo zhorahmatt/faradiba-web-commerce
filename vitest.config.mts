@@ -8,5 +8,7 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts"],
     setupFiles: ["./scripts/load-env.ts"],
+    // Integration tests share one test database.
+    fileParallelism: false,
   },
 });

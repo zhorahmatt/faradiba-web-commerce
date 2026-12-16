@@ -4,27 +4,22 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { eq } from "drizzle-orm";
-import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { freshTestDb, testDbUrl } from "@/test/db";
+
+import type { Db } from "./index";
 import * as schema from "./schema";
 
-const url = process.env.DATABASE_URL_TEST;
-
-describe.skipIf(!url)("skema database", () => {
-  const pool = new Pool({ connectionString: url });
-  const db = drizzle({ client: pool, schema });
+describe.skipIf(!testDbUrl)("skema database", () => {
+  let db: Db;
+  let close: () => Promise<void>;
   let pusat: string;
   let adhi: string;
 
   beforeAll(async () => {
-    await pool.query(
-      "DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;",
-    );
-    await migrate(db, { migrationsFolder: "./drizzle" });
+    ({ db, close } = await freshTestDb());
     const rows = await db
       .insert(schema.stores)
       .values([
@@ -35,7 +30,7 @@ describe.skipIf(!url)("skema database", () => {
     [pusat, adhi] = rows.map((r) => r.id);
   });
 
-  afterAll(() => pool.end());
+  afterAll(() => close());
 
   const product = (storeId: string, kodeoneId: string, slug: string) => ({
     storeId,

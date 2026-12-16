@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Internal client tooling, not in git.
+    "internal/**",
   ]),
 ]);
 
